@@ -466,6 +466,7 @@ return `<header><button class="ic" onclick="goBack()">‹</button><h1>Impostazio
 <button class="btn srow2" onclick="bkFile()"><span>💾 Backup su file (con foto)</span><span>›</span></button><small style="margin:4px 4px 0">Ultimo backup: ${lb()?fmt(lb()):'mai'}</small>
 <div class="card" style="display:block;margin-top:8px">${row('Promemoria backup del lunedì','Ogni lunedì (o alla prima apertura dopo il lunedì) l’app propone di salvare un backup.',s.bkRem,"setSet('bkRem')")}</div><button class="btn srow2" onclick="restore2()"><span>♻️ Ripristina backup</span><span>›</span></button>
 <h3>Aiuto</h3><button class="btn srow2" onclick="guida()"><span>📖 Guida all’uso</span><span>›</span></button>
+<h3>Reset</h3><button class="btn srow2" style="color:#c62828" onclick="resetAll()"><span>🗑 Cancella tutti i dati</span><span>›</span></button>
 <small style="text-align:center;margin-top:18px">Versione 2.0</small></main>`}
 const lastMon=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
 function bkAsk(){if(!S.set.bkRem||!S.events.length||lockOn()||$('#modal').innerHTML)return;
@@ -553,6 +554,11 @@ modal(`<h2>Nuovo pagamento</h2><small>${esc(p.cod||'Senza codice')} · ${esc(p.n
 function pyChips(){$('#pym').innerHTML=ppag().map(([k,l])=>`<button class="chip ${PY===k?'on':''}" onclick="PY='${k}';pyChips()">${esc(l)}</button>`).join('')}
 function prPaySave(pid){const p=S.pren.find(x=>x.id===pid),a=prNum($('#ppa').value);if(!(a>0))return toast('Inserisci l’importo');if(a>prDar(p))return toast('Supera il rimanente da ricevere');if(!PY)return toast('Scegli il metodo di pagamento');(p.pays=p.pays||[]).push({id:id(),a,m:PY,ts:new Date().toISOString()});save();closeM();render();toast(prDar(p)?'Pagamento registrato':'Prenotazione saldata')}
 function prPayDel(pid,xid){sure('Eliminare questo pagamento?',()=>{const p=S.pren.find(x=>x.id===pid);p.pays=(p.pays||[]).filter(x=>x.id!==xid);save();render()})}
+function resetAll(){modal(`<h2>Cancella tutti i dati</h2><p>Verranno eliminati per sempre eventi, incassi, prenotazioni, categorie, gestioni, foto e impostazioni. L’operazione non si può annullare: prima conviene salvare un backup.</p><b style="color:var(--yel)">Digita 1234 per confermare</b><input id="rpw" type="password" inputmode="numeric" autocomplete="off" placeholder="Password" onkeydown="if(event.key==='Enter')doReset()"><div class="two"><button class="btn" onclick="closeM()">Annulla</button><button class="btn out" onclick="doReset()">Cancella tutto</button></div>`);setTimeout(()=>{const f=$('#rpw');if(f)f.focus()},50)}
+async function doReset(){if($('#rpw').value!=='1234'){$('#rpw').value='';return toast('Password errata')}
+try{Object.keys(localStorage).filter(k=>k.startsWith('incassi:')&&k!=='incassi:theme').forEach(k=>localStorage.removeItem(k))}catch(e){}
+try{const d=await idb;if(d)await new Promise(r=>{const t=d.transaction('p','readwrite');t.objectStore('p').clear();t.oncomplete=t.onerror=t.onabort=()=>r()})}catch(e){}
+location.reload()}
 function prCons(pid){const p=S.pren.find(x=>x.id===pid);if(!p)return;p.st='c';p.cons=new Date().toISOString();save();render();toast('Consegna confermata',()=>{p.st='p';delete p.cons;save();render()})}
 const prDraft=()=>({pid:PFID,PF:{...PF,c:[...PF.c]},n:$('#pn').value,t:$('#pt').value,k:$('#pk').value,pp:$('#pp').value,cap:$('#pcap').value,tn:$('#ptn').value,tt:$('#ptt').value,tx:$('#ptx').value,pe:+$('#pev').value||0});
 function prEvSel(sl,pid){if(sl.value!=='new')return;PFD=prDraft();PFD.pe=0;peAdd('pr')}
