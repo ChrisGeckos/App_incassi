@@ -87,6 +87,7 @@ header,.fh{background:linear-gradient(120deg,var(--hd),var(--hd2))}
 #cb.act{background:var(--in);color:#fff!important;border-radius:12px}
 .aff.r.big span{font-size:22px;left:16px;max-width:calc(100% - 32px)}
 .pms-c{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;padding:4px 2px 16px;margin-bottom:12px}.chip.y{background:var(--yel);border-color:var(--yel);color:#2b2100;font-weight:600}.pms-c .chip{flex:none}
+.sws{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 10px}.sw{width:34px;height:34px;border-radius:50%;border:2px solid var(--bd);padding:0;cursor:pointer}.sw.on{box-shadow:0 0 0 3px var(--pri)}
 </style></head><body>
 <div id="app"></div><div id="rep"></div><div id="modal"></div><div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -206,9 +207,35 @@ window.addEventListener('popstate',()=>{if(busy){busy=0;A=stN();sync();return}
 A=stN();
 if(!lockOn()){if(PV){PV.remove();PV=null}else if($('#modal').innerHTML)$('#modal').innerHTML='';else{const p=par(view);if(p){view=p;render();return}}}
 sync()});
-const THS={auto:'Automatico',light:'Chiaro',dark:'Scuro'},thGet=()=>{try{return localStorage.getItem('incassi:theme')||'auto'}catch(e){return 'auto'}};
-function thApply(){const t=thGet(),r=document.documentElement;if(t==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',t)}
-function themeMenu(){modal(`<h2>Tema</h2><div class="stack" style="margin:0">${Object.keys(THS).map(k=>`<button class="btn ${thGet()===k?'pri':''}" onclick="setTheme('${k}')">${THS[k]}${thGet()===k?' ✓':''}</button>`).join('')}</div><small>Automatico segue il tema del telefono.</small>`)}
+const THS={auto:'Automatico',light:'Chiaro',dark:'Scuro',custom:'Personalizzato'},thGet=()=>{try{return localStorage.getItem('incassi:theme')||'auto'}catch(e){return 'auto'}};
+const h2r=h=>{h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+const r2h=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>{const x=h2r(a),y=h2r(b);return r2h(x.map((v,i)=>v*(1-t)+y[i]*t))};
+const lum=h=>{const [r,g,b]=h2r(h).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
+const fit=c=>{let n=0;while(lum(c)>.2&&n++<12)c=mix(c,'#000000',.12);return c};
+const cGet=(k,d)=>{try{const v=localStorage.getItem('incassi:'+k);return /^#[0-9a-f]{6}$/i.test(v)?v:d}catch(e){return d}};
+const normHex=v=>{v=String(v).trim();if(v[0]!=='#')v='#'+v;if(/^#[0-9a-f]{3}$/i.test(v))v='#'+v.slice(1).split('').map(c=>c+c).join('');return /^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():null};
+function thApply(){const t=thGet(),r=document.documentElement,m=document.querySelector('meta[name="theme-color"]');
+['--bg','--card','--bd','--pri','--hd','--hd2'].forEach(k=>r.style.removeProperty(k));
+if(t==='custom'){const bg=cGet('cbg','#f3f7f6'),ac=cGet('cpri','#14876f'),dark=lum(bg)<.18,set=(k,v)=>r.style.setProperty(k,v);
+r.setAttribute('data-theme',dark?'dark':'light');
+set('--bg',bg);set('--card',dark?mix(bg,'#ffffff',.07):'#ffffff');set('--bd',dark?mix(bg,'#ffffff',.14):mix(bg,'#000000',.1));
+set('--pri',fit(ac));set('--hd',fit(mix(ac,'#000000',dark?.35:0)));set('--hd2',fit(mix(ac,'#000000',dark?.5:.28)));
+if(m)m.content=fit(mix(ac,'#000000',dark?.35:0));return}
+if(t==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',t);
+const dk=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);if(m)m.content=dk?'#0f5f50':'#14876f'}
+try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>thApply())}catch(e){}
+const thClick=k=>k==='custom'?'themeCustom()':`setTheme('${k}')`;
+const CBG=['#f3f7f6','#ffffff','#eef3fb','#f4f0fa','#faf5ea','#fbeff3','#eef0f2','#0f1b18','#0f1722','#16111f','#1c1812','#1f1217','#121416','#000000'];
+const CAC=['#14876f','#1565c0','#6a3fb5','#c75b12','#c2185b','#455a64','#b3261e','#5d4037'];
+function themeCustom(){try{localStorage.setItem('incassi:theme','custom')}catch(e){}thApply();cWin()}
+function cWin(){const bg=cGet('cbg','#f3f7f6'),ac=cGet('cpri','#14876f'),sw=(t,l,cur)=>l.map(c=>`<button class="sw ${c===cur?'on':''}" style="background:${c}" aria-label="${c}" onclick="cSet('${t}','${c}')"></button>`).join('');
+modal(`<h2>Personalizzato</h2><b>Sfondo</b><div class="sws">${sw('cbg',CBG,bg)}</div><div class="row"><input type="color" id="cbg-c" value="${bg}" oninput="cSet('cbg',this.value,1)" style="flex:none;width:56px;height:44px;padding:2px"><input id="cbg-h" value="${bg}" maxlength="7" autocomplete="off" placeholder="#RRGGBB" oninput="cHex('cbg',this.value)"></div><b style="display:block;margin-top:14px">Colore</b><div class="sws">${sw('cpri',CAC,ac)}</div><div class="row"><input type="color" id="cpri-c" value="${ac}" oninput="cSet('cpri',this.value,1)" style="flex:none;width:56px;height:44px;padding:2px"><input id="cpri-h" value="${ac}" maxlength="7" autocomplete="off" placeholder="#RRGGBB" oninput="cHex('cpri',this.value)"></div><small>Scegli dai colori base, dalla tavolozza o scrivi il codice esadecimale. Il tema chiaro o scuro si adatta allo sfondo.</small><div class="two" style="margin-top:12px"><button class="btn" onclick="cReset()">Ripristina</button><button class="btn pri" onclick="cDone()">Fine</button></div>`)}
+function cSet(k,c,live){c=c.toLowerCase();try{localStorage.setItem('incassi:'+k,c);localStorage.setItem('incassi:theme','custom')}catch(e){}thApply();if(live){const h=$('#'+k+'-h');if(h)h.value=c}else cWin()}
+function cHex(k,v){const c=normHex(v);if(!c)return;try{localStorage.setItem('incassi:'+k,c);localStorage.setItem('incassi:theme','custom')}catch(e){}thApply();const p=$('#'+k+'-c');if(p)p.value=c}
+function cReset(){try{localStorage.removeItem('incassi:cbg');localStorage.removeItem('incassi:cpri')}catch(e){}thApply();cWin()}
+function cDone(){closeM();render()}
+function themeMenu(){modal(`<h2>Tema</h2><div class="stack" style="margin:0">${Object.keys(THS).map(k=>`<button class="btn ${thGet()===k?'pri':''}" onclick="${thClick(k)}">${THS[k]}${thGet()===k?' ✓':''}</button>`).join('')}</div><small>Automatico segue il tema del telefono.</small>`)}
 function setTheme(k){try{localStorage.setItem('incassi:theme',k)}catch(e){}thApply();closeM();render()}
 let SQ='',SA=0;
 const qev=e=>{const q=SQ.trim().toLowerCase();if(!q)return {ok:true};if((e.name+' '+(e.circ||'')+' '+fdate(e.date)).toLowerCase().includes(q))return {ok:true};
@@ -458,7 +485,7 @@ else{if(mv){S.events.forEach(e=>{if(e.f){delete e.f;e.noauto=1}});S.fld=[];msg='
 save();render();toast(msg)}
 function setH(){const s=S.set,tn=thGet(),pin=pinOn(),row=(t,d,on,fn)=>`<div class="srow"><div><b>${t}</b><small>${d}</small></div><button class="tg${on?' on':''}" onclick="${fn}"></button></div>`;
 return `<header><button class="ic" onclick="goBack()">‹</button><h1>Impostazioni</h1></header><main>
-<h3>Aspetto</h3><div class="card" style="display:block"><b>Tema</b><div class="chips">${Object.keys(THS).map(k=>`<button class="chip ${tn===k?'on':''}" onclick="setTheme('${k}')">${THS[k]}</button>`).join('')}</div></div>
+<h3>Aspetto</h3><div class="card" style="display:block"><b>Tema</b><div class="chips">${Object.keys(THS).map(k=>`<button class="chip ${tn===k?'on':''}" onclick="${thClick(k)}">${THS[k]}</button>`).join('')}</div></div>
 <h3>Organizzazione</h3>
 <div class="card" style="display:block">${row('Gestioni multiple','Tieni separate più attività, ognuna con i suoi eventi e i suoi totali.',s.multi,"setSet('multi')")}${S.gest.length>1&&!s.multi?`<small style="margin-top:8px">Hai ${S.gest.length} gestioni: gli eventi delle altre sono nascosti (restano salvati) e tornano visibili riattivando questa opzione.</small>`:''}</div>
 <div class="card" style="display:block">${row('Gestione archivio annuale','Cartelle annuali dove spostare gli eventi finiti, con totali separati.',s.arc,"setSet('arc')")}${s.arc?`<div class="chips" style="margin-top:10px"><button class="chip ${s.auto?'':'on'}" onclick="setSet('auto',0)">Manuale</button><button class="chip ${s.auto?'on':''}" onclick="setSet('auto',1)">Automatico</button></div><small>${s.auto?'Automatico: a inizio anno gli eventi con data negli anni passati vengono spostati nell’archivio del loro anno, in base alla data dell’evento.':'Manuale: scegli tu quando spostare gli eventi (⋮ → Sposta in archivio…).'}</small>`:(()=>{const n=S.events.filter(e=>e.f).length;return `<small style="margin-top:8px">Disattivato.${n?` ${n===1?'L’evento in archivio è nascosto':'I '+n+' eventi in archivio sono nascosti'} (restano salvati) e tornano visibili riattivando l’archivio.`:''}</small>`})()}</div>
@@ -559,7 +586,7 @@ function prPaySave(pid){const p=S.pren.find(x=>x.id===pid),a=prNum($('#ppa').val
 function prPayDel(pid,xid){sure('Eliminare questo pagamento?',()=>{const p=S.pren.find(x=>x.id===pid);p.pays=(p.pays||[]).filter(x=>x.id!==xid);save();render()})}
 function resetAll(){modal(`<h2>Cancella tutti i dati</h2><p>Verranno eliminati per sempre eventi, incassi, prenotazioni, categorie, gestioni, foto e impostazioni. L’operazione non si può annullare: prima conviene salvare un backup.</p><b style="color:var(--yel)">Digita 1234 per confermare</b><input id="rpw" type="password" inputmode="numeric" autocomplete="off" placeholder="Password" onkeydown="if(event.key==='Enter')doReset()"><div class="two"><button class="btn" onclick="closeM()">Annulla</button><button class="btn out" onclick="doReset()">Cancella tutto</button></div>`);setTimeout(()=>{const f=$('#rpw');if(f)f.focus()},50)}
 async function doReset(){if($('#rpw').value!=='1234'){$('#rpw').value='';return toast('Password errata')}
-try{Object.keys(localStorage).filter(k=>k.startsWith('incassi:')&&k!=='incassi:theme').forEach(k=>localStorage.removeItem(k))}catch(e){}
+try{Object.keys(localStorage).filter(k=>k.startsWith('incassi:')&&k!=='incassi:theme'&&k!=='incassi:cbg'&&k!=='incassi:cpri').forEach(k=>localStorage.removeItem(k))}catch(e){}
 try{const d=await idb;if(d)await new Promise(r=>{const t=d.transaction('p','readwrite');t.objectStore('p').clear();t.oncomplete=t.onerror=t.onabort=()=>r()})}catch(e){}
 location.reload()}
 function prCons(pid){const p=S.pren.find(x=>x.id===pid);if(!p)return;p.st='c';p.cons=new Date().toISOString();save();render();toast('Consegna confermata',()=>{p.st='p';delete p.cons;save();render()})}
