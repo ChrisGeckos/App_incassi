@@ -171,11 +171,16 @@ const lb=()=>{try{return localStorage.getItem('incassi:lb')}catch(e){return null
 async function outFile(b,name,type,lab){let fr=false;try{fr=window.top!==window}catch(e){fr=true}
 try{const f=new File([b],name,{type});if(fr&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true}}catch(e){if(e.name==='AbortError')return false}
 try{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast(fr?'Se il file non parte, apri la pagina in Chrome o usa l’app installata':(lab||'Backup')+' salvato: '+name);return true}catch(e){toast('Download non riuscito');return false}}
-async function bkFile(){closeM();toast('Preparo il backup…');const photos={};
+async function bkBuild(){const photos={};
 for(const e of S.events)for(const m of e.moves)if(m.f){const v=await pget(m.id);if(v)photos[m.id]=v}
 const d=new Date(),z=n=>String(n).padStart(2,'0'),name=`Backup_Incassi_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}.json`;
-const ok=await outFile(new Blob([JSON.stringify({app:'incassi',v:2,date:d.toISOString(),S,photos})],{type:'application/json'}),name,'application/json');
-if(ok)try{localStorage.setItem('incassi:lb',d.toISOString())}catch(e){}}
+return {blob:new Blob([JSON.stringify({app:'incassi',v:2,date:d.toISOString(),S,photos})],{type:'application/json'}),name,d}}
+async function bkFile(){closeM();toast('Preparo il backup…');const {blob,name,d}=await bkBuild();const ok=await outFile(blob,name,'application/json');if(ok)try{localStorage.setItem('incassi:lb',d.toISOString())}catch(e){}}
+let BKF=null;
+async function bkShare(){closeM();toast('Preparo il backup…');BKF=await bkBuild();bkShareNow(true)}
+async function bkShareNow(first){const b=BKF;if(!b)return;if(!first)closeM();
+for(const type of ['application/json','text/plain']){try{const f=new File([b.blob],b.name,{type});if(!(navigator.canShare&&navigator.canShare({files:[f]})))continue;await navigator.share({files:[f],title:b.name,text:'Backup Incassi'});try{localStorage.setItem('incassi:lb',b.d.toISOString())}catch(e){}BKF=null;toast('Backup condiviso');return}catch(e){if(e.name==='AbortError'){BKF=null;return}if(e.name==='NotAllowedError'&&first)return modal(`<h2>Backup pronto</h2><p>Tocca Condividi per scegliere dove salvarlo.</p><div class="two"><button class="btn" onclick="BKF=null;closeM()">Annulla</button><button class="btn pri" onclick="bkShareNow()">Condividi</button></div>`)}}
+toast('Condivisione non disponibile su questo dispositivo: salvo il file');const ok=await outFile(b.blob,b.name,'application/json');if(ok)try{localStorage.setItem('incassi:lb',b.d.toISOString())}catch(e){}BKF=null}
 function restore2(){modal(`<h2>Ripristina backup</h2><small>Scegli il file di backup (.json) salvato con “Backup su file”. Sostituirà tutti i dati attuali.</small><label class="btn lb">📂 Scegli il file di backup<input type="file" accept=".json,application/json,text/plain" onmousedown="event.preventDefault()" onchange="rsFile(this)"></label><small>Hai un vecchio backup in formato testo? Incollalo qui:</small><textarea id="rj" rows="3"></textarea><div class="two"><button class="btn" onclick="closeM()">Annulla</button><button class="btn pri" onclick="doRestore()">Ripristina dal testo</button></div>`)}
 async function rsFile(i){const f=i.files[0];i.value='';if(!f)return;let o;try{o=JSON.parse(await f.text());if(!(o.S||o).events)throw 0}catch(e){return toast('File di backup non valido')}
 sure('Il ripristino sostituisce TUTTI i dati attuali con quelli del backup'+(o.photos?' (foto incluse)':'')+'. Continuare?',()=>applyBackup(o).catch(()=>toast('Ripristino non riuscito')),'Ripristina')}
@@ -527,7 +532,8 @@ return `<header><button class="ic" onclick="goBack()">‹</button><h1>Impostazio
 <div class="card" style="display:block;margin-top:8px">${row('Suggerimenti','Mentre scrivi la descrizione di un movimento propone quelle già usate.',!!s.sug,"setSet('sug')")}</div>
 <h3>Sicurezza e dati</h3>
 <button class="btn srow2" onclick="pinMenu()"><span>🔒 Blocco con PIN</span><span>${pin?'Attivo':'Non attivo'} ›</span></button>
-<button class="btn srow2" onclick="bkFile()"><span>💾 Backup su file (con foto)</span><span>›</span></button><small style="margin:4px 4px 0">Ultimo backup: ${lb()?fmt(lb()):'mai'}</small>
+<button class="btn srow2" onclick="bkFile()"><span>💾 Backup su file (con foto)</span><span>›</span></button>
+<button class="btn srow2" onclick="bkShare()"><span>📤 Condividi backup</span><span>›</span></button><small style="margin:4px 4px 0">Ultimo backup: ${lb()?fmt(lb()):'mai'}</small>
 <div class="card" style="display:block;margin-top:8px">${row('Promemoria backup del lunedì','Ogni lunedì (o alla prima apertura dopo il lunedì) l’app propone di salvare un backup.',s.bkRem,"setSet('bkRem')")}</div><button class="btn srow2" onclick="restore2()"><span>♻️ Ripristina backup</span><span>›</span></button>
 <h3>Aiuto</h3><button class="btn srow2" onclick="guida()"><span>📖 Guida all’uso</span><span>›</span></button>
 <h3>Reset</h3><button class="btn srow2" style="color:#c62828" onclick="resetAll()"><span>🗑 Cancella tutti i dati</span><span>›</span></button>
@@ -538,7 +544,7 @@ const mon=lastMon(),l=lb()?new Date(lb()).getTime():0,a=+(localStorage.getItem('
 if(l>=mon||a>=mon)return;
 try{localStorage.setItem('incassi:bka',String(Date.now()))}catch(e){}
 const lun=new Date().getDay()===1;
-modal(`<h2>💾 Backup settimanale</h2><p>${lun?'È lunedì: vuoi salvare un backup?':'Questa settimana non hai ancora fatto un backup. Vuoi salvarlo ora?'}</p><small>Ultimo backup: ${lb()?fmt(lb()):'mai'}. I dati sono solo in questo telefono: una copia (con le foto) li mette al sicuro.</small><div class="stack" style="margin:0"><button class="btn pri" onclick="bkFile()">Salva ora</button><button class="btn" onclick="closeM()">Più tardi</button></div>`)}
+modal(`<h2>💾 Backup settimanale</h2><p>${lun?'È lunedì: vuoi salvare un backup?':'Questa settimana non hai ancora fatto un backup. Vuoi salvarlo ora?'}</p><small>Ultimo backup: ${lb()?fmt(lb()):'mai'}. I dati sono solo in questo telefono: una copia (con le foto) li mette al sicuro.</small><div class="stack" style="margin:0"><button class="btn pri" onclick="bkFile()">Salva ora</button><button class="btn" onclick="bkShare()">Condividi</button><button class="btn" onclick="closeM()">Più tardi</button></div>`)}
 // ===================== PRENOTAZIONI =====================
 const PRIT=[['fiera','In fiera'],['allevamento','In allevamento'],['trasporto','Trasporto']];
 const pcont=()=>S.cx.map(x=>[x.k,x.l]),ppag=()=>S.px.map(x=>[x.k,x.l]);
@@ -578,7 +584,7 @@ modal(`<div class="pg in"><div class="fh"><button class="ic" onclick="closeM()">
 <input id="pn" placeholder="Nominativo" autocomplete="off" value="${esc(vn)}">
 <input id="pt" type="tel" inputmode="tel" placeholder="Numero di telefono" value="${esc(vt)}">
 <div><small>Tipologia di contatto (anche più di una)</small><div class="chips" id="pcc"></div></div>
-<div class="aff l"><span>Codice:</span><input id="pk" placeholder="Codice esemplare" autocomplete="off" value="${esc(vk)}" oninput="affT(this)"></div>
+<div class="aff l"><span>Codice:</span><input id="pk" placeholder="Codice esemplare" autocomplete="off" value="${esc(vk)}" oninput="affT(this);pkChk()"></div><small id="pkw" style="color:var(--yel);font-weight:600"></small>
 <div class="aff r"><span><i></i>€</span><input id="pp" inputmode="decimal" placeholder="Prezzo €" autocomplete="off" value="${esc(vp)}" oninput="prCalc();affT(this)"></div>
 <div><small>Metodo di pagamento</small><div class="chips" id="ppg"></div></div>
 <div class="aff r"><span><i></i>€</span><input id="pcap" inputmode="decimal" placeholder="€ caparra" autocomplete="off" value="${esc(vc)}" oninput="prCalc();affT(this)"></div>
@@ -587,14 +593,15 @@ modal(`<div class="pg in"><div class="fh"><button class="ic" onclick="closeM()">
 <div id="ptr" hidden style="display:flex;flex-direction:column;gap:10px"><small>Dati del trasportatore</small><input id="ptn" placeholder="Nome trasportatore" value="${esc(tn)}"><input id="ptt" placeholder="Telefono trasportatore" value="${esc(tt)}"><input id="ptx" placeholder="Note / numero di spedizione" value="${esc(tx)}"></div>
 <div id="pevw"><small>Evento</small><select id="pev" onchange="prEvSel(this,${pid||0})"><option value="">— nessun evento —</option>${evs.map(e=>`<option value="${e.id}" ${sel===e.id?'selected':''}>${esc(peLab(e))}</option>`).join('')}<option value="new">➕ Aggiungi nuovo evento…</option></select><small>Sono selezionabili solo eventi con data da oggi in poi.</small></div>
 ${p?`<button class="btn out" onclick="prDel(${p.id})">Elimina prenotazione</button>`:''}</div></div></div>`,'full');
-prChips();prCalc();document.querySelectorAll('.aff input').forEach(affT)}
+prChips();prCalc();document.querySelectorAll('.aff input').forEach(affT);pkChk()}
 function affT(i){const w=i.parentNode;w.classList.toggle('on',!!i.value);const t=w.querySelector('i');if(t)t.textContent=i.value}
 function prChips(){const ch=(a,on,f)=>a.map(([k,l])=>`<button class="chip ${on(k)?'on':''}" onclick="prTg('${f}','${k}')">${l}</button>`).join('');
 $('#pcc').innerHTML=ch(pcont(),k=>PF.c.includes(k),'c')+`<button class="chip" style="border-style:dashed" onclick="prOptAdd('c')">＋ Aggiungi</button>`;pmFill('ppg');$('#prt').innerHTML=ch(PRIT,k=>PF.r===k,'r');$('#ptr').hidden=PF.r!=='trasporto';$('#pevw').hidden=PF.r==='allevamento'}
 function prTg(f,k){if(f==='c')PF.c=PF.c.includes(k)?PF.c.filter(x=>x!==k):[...PF.c,k];else if(f==='g')PF.g=PF.g===k?'':k;else PF.r=k;prChips()}
 function prCalc(){$('#prd').textContent=eur(Math.max(0,rd(prNum($('#pp').value)-prNum($('#pcap').value)-PFP)))}
-function prSave(pid){const nome=$('#pn').value.trim(),prezzo=prNum($('#pp').value),cap=prNum($('#pcap').value),pe=PF.r==='allevamento'?0:(+$('#pev').value||0);
+function prSave(pid,force){const nome=$('#pn').value.trim(),prezzo=prNum($('#pp').value),cap=prNum($('#pcap').value),pe=PF.r==='allevamento'?0:(+$('#pev').value||0);
 if(!nome)return toast('Inserisci il nominativo');if(!(prezzo>0))return toast('Inserisci il prezzo');if(cap+PFP>prezzo)return toast('I pagamenti superano il prezzo');if(PF.r==='fiera'&&!pe)return toast('Scegli l’evento della fiera');{const px=S.pre.find(x=>x.id===pe);if(px&&px.id!==((pid&&S.pren.find(x=>x.id===pid))||{}).pe&&px.date<today())return toast('Non puoi prenotare per un evento già passato')}
+const cd=$('#pk').value.trim();if(cd&&!force){const d=prDupCod(cd,pid);if(d){PFD=prDraft();return modal(`<h2>Codice già usato</h2><p>Il codice <b>${esc(cd)}</b> è già assegnato alla prenotazione di <b>${esc(d.nome)}</b>, non ancora consegnata. Probabilmente l’esemplare è già prenotato.</p><div class="two"><button class="btn" onclick="prDupBack()">Modifica codice</button><button class="btn out" onclick="prDupForce()">Salva comunque</button></div>`)}}
 const o={nome,tel:$('#pt').value.trim(),c:PF.c,cod:$('#pk').value.trim(),prezzo,pag:PF.g,cap,rit:PF.r,pe,tr:PF.r==='trasporto'?{n:$('#ptn').value.trim(),t:$('#ptt').value.trim(),x:$('#ptx').value.trim()}:null};
 if(pid)Object.assign(S.pren.find(x=>x.id===pid),o);else S.pren.push({id:id(),g:S.g,st:'p',ts:new Date().toISOString(),...o});
 save();closeM();render();toast('Prenotazione salvata')}
@@ -631,7 +638,7 @@ else if(v!=='1234'){$('#rpw').value='';return toast('Password errata')}
 try{Object.keys(localStorage).filter(k=>k.startsWith('incassi:')&&!['incassi:theme','incassi:cbg','incassi:cpri','incassi:hcbg','incassi:hcpri','incassi:csnap','incassi:fs'].includes(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
 try{const d=await idb;if(d)await new Promise(r=>{const t=d.transaction('p','readwrite');t.objectStore('p').clear();t.oncomplete=t.onerror=t.onabort=()=>r()})}catch(e){}
 location.reload()}
-const ICP={tag:'<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.3"/>',clip:'<rect x="6" y="4.5" width="12" height="16.5" rx="2"/><path d="M9 4.5h6V7H9z"/><path d="M9 12h6M9 16h4"/>',
+const ICP={share:'<circle cx="6" cy="12" r="2.4"/><circle cx="17" cy="6" r="2.4"/><circle cx="17" cy="18" r="2.4"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"/>',tag:'<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.3"/>',clip:'<rect x="6" y="4.5" width="12" height="16.5" rx="2"/><path d="M9 4.5h6V7H9z"/><path d="M9 12h6M9 16h4"/>',
 folder:'<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>',
 eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 6.1A9.5 9.5 0 0 1 12 6c4.5 0 8 3.5 9 6-.4 1-1.2 2.3-2.4 3.3M6.3 7.7C4.5 8.9 3.4 10.6 3 12c1 2.5 4.5 6 9 6 1.4 0 2.7-.3 3.8-.9"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/>',
 trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12.5A1.5 1.5 0 0 0 8.5 21h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4h6v3"/>',
@@ -666,7 +673,7 @@ backsp:'<path d="M9 5.5h10.5A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3.5 1
 chd:'<path d="M6.5 9.5L12 15l5.5-5.5"/>',chu:'<path d="M6.5 14.5L12 9l5.5 5.5"/>',chl:'<path d="M14.5 6.5L9 12l5.5 5.5"/>',chr:'<path d="M9.5 6.5L15 12l-5.5 5.5"/>'};
 const ICF=new Set(['dotsv','dotsh']);
 const ico=n=>`<svg class="ico${ICF.has(n)?' f':''}" viewBox="0 0 24 24" aria-hidden="true">${ICP[n]}</svg>`;
-const EMO={'🏷':'tag','⚙':'gear','✓':'check','⋮':'dotsv','⋯':'dotsh','▾':'chd','▴':'chu','▲':'chu','▼':'chd','✎':'pencil','☑':'checksq','☐':'square','⇅':'sort','📈':'chart','📊':'chart','🔒':'lock','📁':'folder','📂':'folder','🗑':'trash','📋':'clip','＋':'plus','➕':'plus','⌫':'backsp','📷':'camera','🔓':'unlock','🙈':'eyeoff','💾':'disk','✕':'x','🕒':'clock','📦':'box','🔎':'search','🗓':'cal','📅':'cal','👤':'user','💳':'card','♻':'restore','📖':'book','💬':'chat','↩':'undo','🖼':'image','‹':'chl','›':'chr'};
+const EMO={'📤':'share','🏷':'tag','⚙':'gear','✓':'check','⋮':'dotsv','⋯':'dotsh','▾':'chd','▴':'chu','▲':'chu','▼':'chd','✎':'pencil','☑':'checksq','☐':'square','⇅':'sort','📈':'chart','📊':'chart','🔒':'lock','📁':'folder','📂':'folder','🗑':'trash','📋':'clip','＋':'plus','➕':'plus','⌫':'backsp','📷':'camera','🔓':'unlock','🙈':'eyeoff','💾':'disk','✕':'x','🕒':'clock','📦':'box','🔎':'search','🗓':'cal','📅':'cal','👤':'user','💳':'card','♻':'restore','📖':'book','💬':'chat','↩':'undo','🖼':'image','‹':'chl','›':'chr'};
 const EMRE=new RegExp(Object.keys(EMO).join('|')+'|\uFE0F','g');
 function emo(root){if(!root)return;const L=[],w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
 while(w.nextNode()){const n=w.currentNode,t=n.parentNode&&n.parentNode.tagName;if(!t||/^(OPTION|SCRIPT|STYLE|TEXTAREA|TITLE|svg)$/i.test(t))continue;EMRE.lastIndex=0;if(EMRE.test(n.nodeValue))L.push(n)}
@@ -705,6 +712,10 @@ function msgTplSave(){const o={};['p','c','s'].forEach(k=>{const v=$('#mt-'+k).v
 function msgTplReset(){sure('Ripristinare i tre testi predefiniti?',()=>{S.set.mtp={};save();msgTplWin()})}
 function prCons(pid){const p=S.pren.find(x=>x.id===pid);if(!p)return;p.st='c';p.cons=new Date().toISOString();save();render();popEl('pc'+pid);toast('Consegna confermata',()=>{p.st='p';delete p.cons;save();render()})}
 const prDraft=()=>({pid:PFID,PF:{...PF,c:[...PF.c]},n:$('#pn').value,t:$('#pt').value,k:$('#pk').value,pp:$('#pp').value,cap:$('#pcap').value,tn:$('#ptn').value,tt:$('#ptt').value,tx:$('#ptx').value,pe:+$('#pev').value||0});
+const prDupCod=(c,pid)=>{c=(c||'').trim().toLowerCase();return c?S.pren.find(x=>x.id!==pid&&x.g===S.g&&x.st!=='c'&&(x.cod||'').trim().toLowerCase()===c):null};
+function pkChk(){const w=$('#pkw'),i=$('#pk');if(!w||!i)return;const d=prDupCod(i.value,PFID);w.textContent=d?'Codice già usato dalla prenotazione di '+d.nome+' (non ancora consegnata)':''}
+function prDupBack(){const d=PFD;PFD=null;prForm(d.pid,d);const f=$('#pk');if(f)f.focus()}
+function prDupForce(){const d=PFD;PFD=null;prForm(d.pid,d);prSave(d.pid,true)}
 function prEvSel(sl,pid){if(sl.value!=='new')return;PFD=prDraft();PFD.pe=0;peAdd('pr')}
 function prOptAdd(t){PFD=prDraft();PFD.oa=t;modal(`<h2>${t==='c'?'Nuova tipologia di contatto':'Nuovo metodo di pagamento'}</h2><input id="nqo" placeholder="Nome" autocomplete="off" onkeydown="if(event.key==='Enter')prOptSave()"><div class="two"><button class="btn" onclick="prOptBack()">Annulla</button><button class="btn pri" onclick="prOptSave()">Aggiungi</button></div>`);setTimeout(()=>{const f=$('#nqo');if(f)f.focus()},50)}
 function prOptBack(){const d=PFD;PFD=null;prForm(d.pid,d)}
@@ -753,6 +764,7 @@ function guida(){modal(`<div class="pg in"><div class="fh"><button class="ic" on
 <ul>
 <li><b>Nuova prenotazione:</b> cliente, telefono, tipo di contatto, codice dell’esemplare, prezzo, caparra con il metodo, ritiro (in fiera, in allevamento o con trasporto) ed evento. Un’etichetta accanto al codice indica lo stato: <b>Prenotato</b> (nulla versato), <b>Caparrato</b> (versato in parte) o <b>Saldato</b>; la barra mostra quanto è già pagato.</li>
 <li><b>Altri pagamenti:</b> su una prenotazione Caparrata usa <b>＋ Pagamento</b> per aggiungere un acconto o il saldo, scegliendo il metodo.</li>
+<li><b>Codice esemplare:</b> se è già usato da una prenotazione non consegnata, l’app lo segnala e blocca il salvataggio finché non lo cambi o scegli “Salva comunque”.</li>
 <li><b>Scelta dell’evento:</b> si sceglie tra gli <b>eventi precaricati</b> (circuito, nome e data), solo da oggi in poi. Puoi gestirli da ⚙ → Eventi precaricati o con “＋ Aggiungi nuovo evento” nel modulo. Anche gli eventi creati a mano vengono aggiunti e si eliminano quando l’evento è chiuso e non restano consegne.</li>
 <li><b>Ritiro in fiera:</b> nell’evento compare una striscia gialla “N da consegnare”. Tocca <b>Vedi</b>, spunta le consegne e inseriscile nell’incasso: l’app chiede come hai riscosso il saldo.</li>
 <li><b>Ritiro in allevamento:</b> non serve l’evento. Usa <b>✓ Consegnato</b> sulla scheda; se sbagli, ↩ Ripristina.</li>
@@ -775,7 +787,7 @@ function guida(){modal(`<div class="pg in"><div class="fh"><button class="ic" on
 
 <h3>Dati e sicurezza</h3>
 <ul>
-<li>I dati restano nel telefono. Usa ogni tanto ⚙ → <b>Backup su file</b> (foto incluse) e conservalo fuori dal telefono, per esempio su Drive o via email. Ogni lunedì, o alla prima apertura dopo, l’app te lo ricorda. Con <b>Ripristina backup</b> riporti tutto.</li>
+<li>I dati restano nel telefono. Usa ogni tanto ⚙ → <b>Backup su file</b> (foto incluse) o <b>Condividi backup</b>, che apre il menu del telefono per scegliere dove inviarlo (Drive, email, WhatsApp…). Conserva sempre una copia fuori dal telefono. Ogni lunedì, o alla prima apertura dopo, l’app te lo ricorda. Con <b>Ripristina backup</b> riporti tutto.</li>
 <li><b>Blocco con PIN:</b> si attiva e si disattiva da ⚙.</li>
 <li><b>Cancella tutti i dati</b> (ultima voce di ⚙): elimina tutto in modo definitivo e chiede il PIN, oppure 1234 se non hai il PIN. Prima fai un backup.</li>
 </ul>
