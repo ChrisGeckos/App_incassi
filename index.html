@@ -178,17 +178,18 @@ return {blob:new Blob([JSON.stringify({app:'incassi',v:2,date:d.toISOString(),S,
 async function bkFile(){closeM();toast('Preparo il backup…');const {blob,name,d}=await bkBuild();const ok=await outFile(blob,name,'application/json');if(ok)try{localStorage.setItem('incassi:lb',d.toISOString())}catch(e){}}
 let BKF=null;
 async function bkShare(){closeM();toast('Preparo il backup…');BKF=await bkBuild();bkShareNow(true)}
+async function bkNoShare(b,why){const ok=await outFile(b.blob,b.name,'application/json');if(ok)try{localStorage.setItem('incassi:lb',b.d.toISOString())}catch(e){}BKF=null;
+modal(`<h2>Condivisione non disponibile</h2><p>${esc(why)}.</p><p>${ok?'Ho salvato il backup come file: <b>'+esc(b.name)+'</b>.':'Non sono riuscito nemmeno a salvare il file.'}</p><button class="btn pri" onclick="closeM()">OK</button>`)}
 async function bkShareNow(first){const b=BKF;if(!b)return;if(!first)closeM();
-let why='';
-if(!navigator.share)why='Questo browser non supporta la condivisione di file';
-else{const cand=[[b.name,'application/json'],[b.name.replace(/\.json$/,'.txt'),'text/plain']];let ok=0;
-for(const [nm,type] of cand){let f;try{f=new File([b.blob],nm,{type})}catch(e){continue}
-if(!(navigator.canShare&&navigator.canShare({files:[f]})))continue;ok=1;
+if(!navigator.share)return bkNoShare(b,'Questo browser non supporta la condivisione di file');
+const C=[[b.name.replace(/\.json$/,'.txt'),'text/plain'],[b.name,'application/json']];let why='';b.i=b.i||0;
+while(b.i<C.length){const [nm,type]=C[b.i];let f;try{f=new File([b.blob],nm,{type})}catch(e){b.i++;continue}
+if(!(navigator.canShare&&navigator.canShare({files:[f]}))){b.i++;continue}
 try{await navigator.share({files:[f],title:nm});try{localStorage.setItem('incassi:lb',b.d.toISOString())}catch(e){}BKF=null;toast('Backup condiviso');return}
-catch(e){if(e.name==='AbortError'){BKF=null;return}if(e.name==='NotAllowedError'&&first)return modal(`<h2>Backup pronto</h2><p>Tocca Condividi per scegliere dove salvarlo.</p><div class="two"><button class="btn" onclick="BKF=null;closeM()">Annulla</button><button class="btn pri" onclick="bkShareNow()">Condividi</button></div>`);why='Condivisione non riuscita ('+(e.name||'errore')+')'}}
-if(!ok&&!why)why='Il telefono non accetta la condivisione di questo file'}
-const ok2=await outFile(b.blob,b.name,'application/json');if(ok2)try{localStorage.setItem('incassi:lb',b.d.toISOString())}catch(e){}BKF=null;
-modal(`<h2>Condivisione non disponibile</h2><p>${esc(why)}.</p><p>${ok2?'Ho salvato il backup come file: <b>'+esc(b.name)+'</b>.':'Non sono riuscito nemmeno a salvare il file.'}</p><button class="btn pri" onclick="closeM()">OK</button>`)}
+catch(e){if(e.name==='AbortError'){BKF=null;return}b.i++;why='Condivisione non riuscita ('+(e.name||'errore')+')';
+if(b.i<C.length)return modal(`<h2>Backup pronto</h2><p>Il telefono non ha accettato il primo formato. Tocca Riprova per condividere in un altro formato.</p><div class="two"><button class="btn" onclick="BKF=null;closeM()">Annulla</button><button class="btn pri" onclick="bkShareNow()">Riprova</button></div>`);break}}
+if(!why)why='Il telefono non accetta la condivisione di questo file';
+bkNoShare(b,why)}
 function restore2(){modal(`<h2>Ripristina backup</h2><small>Scegli il file di backup (.json) salvato con “Backup su file”. Sostituirà tutti i dati attuali.</small><label class="btn lb">📂 Scegli il file di backup<input type="file" accept=".json,application/json,text/plain" onmousedown="event.preventDefault()" onchange="rsFile(this)"></label><small>Hai un vecchio backup in formato testo? Incollalo qui:</small><textarea id="rj" rows="3"></textarea><div class="two"><button class="btn" onclick="closeM()">Annulla</button><button class="btn pri" onclick="doRestore()">Ripristina dal testo</button></div>`)}
 async function rsFile(i){const f=i.files[0];i.value='';if(!f)return;let o;try{o=JSON.parse(await f.text());if(!(o.S||o).events)throw 0}catch(e){return toast('File di backup non valido')}
 sure('Il ripristino sostituisce TUTTI i dati attuali con quelli del backup'+(o.photos?' (foto incluse)':'')+'. Continuare?',()=>applyBackup(o).catch(()=>toast('Ripristino non riuscito')),'Ripristina')}
