@@ -155,19 +155,13 @@ function render(){peSweep();trPurge();const a=$('#app'),k=view.n+'|'+(view.id||'
 const go=n=>{view.n=n;render()};
 const open_=i=>{view={n:'ev',id:i};render()};
 
-function listH(){const ev=[...S.events].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
-return `<header><img src="${ICON}" alt=""><h1>I miei eventi</h1></header><main>${ev.length?ev.map(e=>{const s=tot(e,'in')-tot(e,'out');return `<div class="card" data-lp="e,${e.id}" style="${tint(e.color,'--card')}" onclick="open_(${e.id})"><div><b>${esc(e.name)}</b><small>${fdate(e.date)}${e.closed?' · chiuso':''}</small></div><b style="color:var(--${s>=0?'in':'out'})">${eur(s)}</b><button class="ic" onclick="event.stopPropagation();evMenu(${e.id})">⋯</button></div>`}).join(''):'<p class="empty">Nessun evento.<br>Tocca “Nuovo evento” per iniziare.</p>'}</main><footer><button class="btn pri" style="width:100%" onclick="newEv()">+ Nuovo evento</button></footer>`}
 
 function restore(){modal(`<h2>Ripristina backup</h2><small>Incolla qui il testo del backup. Sostituirà tutti i dati attuali.</small><textarea id="rj" rows="6"></textarea><div class="two"><button class="btn" onclick="closeM()">Annulla</button><button class="btn pri" onclick="doRestore()">Ripristina</button></div>`)}
 const rd=v=>Math.round(v*100)/100,f2=s=>fmt(s).replace(',',''),slug=s=>String(s).replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'')||'evento';
 const sn=(n,u)=>{const b=String(n).replace(/[\[\]:*?\/\\]/g,' ').trim().slice(0,28)||'Evento';let x=b,k=2;while(u.includes(x))x=b+' '+k++;u.push(x);return x};
-function wsEv(e){const i=tot(e,'in'),o=tot(e,'out'),A=[['Data e ora','Tipo','Categoria','Descrizione','Importo'],...sorted(e).map(m=>[f2(m.ts),m.t==='in'?'Entrata':'Spesa',catName(m.c),m.d,m.a]),[],['TOTALE ENTRATE','','','',rd(i)],['TOTALE SPESE','','','',rd(o)],['RICAVO','','','',rd(i-o)]],w=XLSX.utils.aoa_to_sheet(A);w['!cols']=[{wch:20},{wch:9},{wch:16},{wch:32},{wch:12}];return w}
 async function xlsxOut(wb,name){const type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',b=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type});let fr=false;try{fr=window.top!==window}catch(e){fr=true}
 try{const f=new File([b],name,{type});if(fr&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e.name==='AbortError')return}
 try{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast(fr?'Se il file non parte, apri la pagina in Chrome o usa l’app installata':'File salvato: '+name)}catch(e){toast('Download non riuscito')}}
-const noX=()=>typeof XLSX==='undefined'&&(toast('Libreria Excel non caricata: serve la connessione'),1);
-function xlsxEv(){if(noX())return;const e=cur(),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,wsEv(e),sn(e.name,[]));xlsxOut(wb,'Bilancio_'+slug(e.name)+'.xlsx')}
-function xlsxGest(l0,nm){closeM();if(noX())return;const l=l0||gev().filter(e=>!e.f);if(!l.length)return toast('Nessun evento da esportare');const wb=XLSX.utils.book_new(),u=['Riepilogo'],I=l.reduce((a,e)=>a+tot(e,'in'),0),O=l.reduce((a,e)=>a+tot(e,'out'),0),ws=XLSX.utils.aoa_to_sheet([['Evento','Data','Entrate','Spese','Ricavo'],...l.map(e=>[e.name,fdate(e.date),rd(tot(e,'in')),rd(tot(e,'out')),rd(tot(e,'in')-tot(e,'out'))]),[],['TOTALE','',rd(I),rd(O),rd(I-O)]]);ws['!cols']=[{wch:28},{wch:12},{wch:12},{wch:12},{wch:12}];XLSX.utils.book_append_sheet(wb,ws,'Riepilogo');l.forEach(e=>XLSX.utils.book_append_sheet(wb,wsEv(e),sn(e.name,u)));xlsxOut(wb,(nm||'Gestione_'+slug(gname()))+'.xlsx')}
 const lb=()=>{try{return localStorage.getItem('incassi:lb')}catch(e){return null}};
 async function outFile(b,name,type,lab){let fr=false;try{fr=window.top!==window}catch(e){fr=true}
 try{const f=new File([b],name,{type});if(fr&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true}}catch(e){if(e.name==='AbortError')return false}
@@ -273,18 +267,12 @@ function cHexLive(k,v){const c=normHex(v);if(c)cApply(k,c)}
 function cCommit(k,v,defer){const c=normHex(v);if(!c){const h=$('#'+k+'-h');if(h)h.value=cGet(k,cDef[k]);return}cApply(k,c);cPush(k,c);if(defer)setTimeout(()=>cDots(k),350);else cDots(k)}
 function cReset(){try{localStorage.removeItem('incassi:cbg');localStorage.removeItem('incassi:cpri');localStorage.removeItem('incassi:csnap')}catch(e){}thApply();cWin()}
 function cDone(){closeM();render()}
-function themeMenu(){modal(`<h2>Tema</h2><div class="stack" style="margin:0">${Object.keys(THS).map(k=>`<button class="btn ${thGet()===k?'pri':''}" onclick="${thClick(k)}">${THS[k]}${thGet()===k?' ✓':''}</button>`).join('')}</div><small>Automatico segue il tema del telefono.</small>`)}
 function setTheme(k){try{localStorage.setItem('incassi:theme',k)}catch(e){}thApply();closeM();render()}
-let SQ='',SA=0;
+let SQ='';
 const qev=e=>{const q=SQ.trim().toLowerCase();if(!q)return {ok:true};if((e.name+' '+(e.circ||'')+' '+fdate(e.date)).toLowerCase().includes(q))return {ok:true};
 const m=e.moves.find(x=>(x.d||'').toLowerCase().includes(q));if(m)return {ok:true,hit:m.d};
 const pe=S.set.pren&&peOf(e),p=pe&&S.pren.find(x=>x.pe===pe.id&&((x.cod||'').toLowerCase().includes(q)||x.nome.toLowerCase().includes(q)));if(p)return {ok:true,hit:'Prenotazione '+(p.cod?p.cod+' · ':'')+p.nome};return {ok:false}};
 const vis=()=>gev().filter(e=>((SQ&&S.set.arc)||!e.f)&&(SQ||!e.hid)&&(!SQ||qev(e).ok));
-function evCards(){const ev=vis();if(!ev.length)return `<p class="empty">${SQ?'Nessun evento trovato.':gev().some(e=>e.arch)&&!SA?'Nessun evento attivo.<br>Gli altri sono archiviati.':'Nessun evento.<br>Tocca “Nuovo evento” per iniziare.'}</p>`;
-return ev.map((e,k)=>{const s=tot(e,'in')-tot(e,'out');return `<div class="card" ${reord?'':`data-lp="e,${e.id}" onclick="open_(${e.id})"`} style="${tint(e.color,'--card')}${e.arch?';opacity:.6':''}"><div><b>${esc(e.name)}</b><small>${fdate(e.date)}${e.closed?' · chiuso':''}${e.arch?' · 📦 archiviato':''}</small></div><b style="color:var(--${s>=0?'in':'out'})">${eur(s)}</b>${reord?`<button class="ic" ${k?'':'disabled'} onclick="mvEv(${e.id},-1)">▲</button><button class="ic" ${k<ev.length-1?'':'disabled'} onclick="mvEv(${e.id},1)">▼</button>`:`<button class="ic" onclick="event.stopPropagation();evMenu(${e.id})">⋯</button>`}</div>`}).join('')}
-function listH4(){const all=gev(),na=all.filter(e=>e.arch).length,I=all.reduce((s,e)=>s+tot(e,'in'),0),O=all.reduce((s,e)=>s+tot(e,'out'),0),tc=(t,v,k)=>`<div><small>${t}</small><b style="color:var(--${k});font-weight:${k==='gr'?800:600}">${eur(v)}</b></div>`;
-return `<header><img src="${ICON}" alt=""><h1 onclick="gMenu()">${esc(gname())} ▾</h1><button class="ic" onclick="reord=!reord;render()">${reord?'✓':'⇅'}</button><button class="ic" onclick="go('gr')">📈</button>${S.set.cal?`<button class="ic" style="position:relative" onclick="go('cal')">📅${calDot()?'<span style="position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#e53935;border:1.5px solid #fff"></span>':''}</button>`:''}<button class="ic" onclick="go('set')">⚙</button></header><main>${S.set.pren?prTop():''}${S.set.apt?apTop():''}${all.length?`<input id="q" type="search" placeholder="Cerca evento, circuito o codice…" style="margin-bottom:10px" value="${esc(SQ)}" oninput="SQ=this.value;$('#evl').innerHTML=evCards()">`:''}<div id="evl">${evCards()}</div>${na?`<button class="btn" style="width:100%;margin-top:6px" onclick="SA=!SA;render()">${SA?'Nascondi':'Mostra'} elementi archiviati (${na})</button><small style="margin-top:6px">I totali in basso comprendono anche gli eventi archiviati.</small>`:''}</main><footer><button class="btn pri" style="width:100%" onclick="newEv()">+ Nuovo evento</button><div class="tots">${tc('Totale Ricevuto',I,'yel')}${tc('Totale Pagato',O,'out')}${tc('Ricavo',I-O,I-O>=0?'gr':'out')}</div></footer>`}
-function arch(i){const e=S.events.find(x=>x.id===i);e.arch=!e.arch;save();closeM();render();toast(e.arch?'Evento archiviato':'Evento ripristinato dall’archivio')}
 const HATCH='<defs><pattern id="hch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--out)"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--bg);stroke-width:2.4"/></pattern></defs>';
 const CPAL=['#1e88e5','#8e24aa','#00acc1','#fb8c00','#d81b60','#6d4c41','#3949ab','#00897b','#7cb342','#5e35b1'],ccol=c=>{if(!c)return '#9e9e9e';const k=S.cats.find(x=>x.id===c);return (k&&k.col)||CPAL[c%CPAL.length]};
 let DM='out',tipT;
@@ -373,10 +361,8 @@ function fMove(ids){if(!ids.length)return;window.fids=ids;const fl=FL().sort((a,
 modal(`<h2>Sposta in archivio</h2><small>${ids.length} event${ids.length===1?'o selezionato':'i selezionati'}</small><div class="stack" style="margin:0">${fl.map(f=>`<button class="btn" onclick="toFolder(fids,${f.id})">📁 ${flab(f)} (${S.events.filter(e=>e.f===f.id).length})</button>`).join('')}</div><h3 style="margin:8px 0 0">Nuovo archivio</h3><div class="row"><input id="fy" type="number" inputmode="numeric" value="${new Date().getFullYear()}" style="max-width:110px"><input id="fn" placeholder="Nome (facoltativo)"></div><button class="btn pri" onclick="newFo()">Crea e sposta</button>${inF?`<button class="btn" onclick="toFolder(fids,0)">Rimuovi dall’archivio</button>`:''}`)}
 function newFo(){const y=+$('#fy').value,nm=$('#fn').value.trim();if(!(y>=1990&&y<=2100))return toast('Anno non valido');let f=S.fld.find(x=>x.g===S.g&&x.year===y&&(!nm||x.name===nm));if(!f){f={id:id(),g:S.g,year:y,name:nm||'Archivio '+y};S.fld.push(f)}toFolder(fids,f.id)}
 function toFolder(ids,fid){ids.forEach(i=>{const e=S.events.find(x=>x.id===i);if(fid){e.f=fid;delete e.hid;delete e.noauto}else{delete e.f;e.noauto=1}});const f=S.fld.find(x=>x.id===fid);SEL=null;save();closeM();render();toast(ids.length+(ids.length===1?' evento ':' eventi ')+(f?'spostat'+(ids.length===1?'o':'i')+' in '+f.name:'riportat'+(ids.length===1?'o':'i')+' nella lista'))}
-function foMenu(fid){const f=S.fld.find(x=>x.id===fid);modal(`<h2>${esc(f.name)}</h2><div class="stack" style="margin:0"><button class="btn" onclick="foRen(${fid})">Rinomina</button><button class="btn" onclick="xlsxFo(${fid})">Esporta in Excel</button><button class="btn out" onclick="foDel(${fid})">Elimina archivio</button></div><small>Eliminando l’archivio gli eventi non vengono cancellati: tornano nella lista principale.</small>`)}
 function foRen(fid){const f=S.fld.find(x=>x.id===fid);gAsk('Rinomina archivio',f.name,n=>{f.name=n;save();render()})}
 function foDel(fid){const f=S.fld.find(x=>x.id===fid);sure('Eliminare l’archivio “'+f.name+'”? Gli eventi tornano nella lista principale.',()=>{S.events.forEach(e=>{if(e.f===fid)delete e.f});S.fld=S.fld.filter(x=>x.id!==fid);save();if(view.n==='fo')view={n:'list'};render()})}
-function xlsxFo(fid){const f=S.fld.find(x=>x.id===fid),l=S.events.filter(e=>e.f===fid);if(!l.length){closeM();return toast('Nessun evento nell’archivio')}xlsxGest(l,'Archivio_'+slug(f.name))}
 // ===== anno dell’archivio sempre visibile =====
 const fname=f=>String(f.name).replace(new RegExp('\\s*'+f.year+'$'),'')||String(f.name),flab=f=>'<span class="fl">'+esc(fname(f))+'<span class="yr">'+f.year+'</span></span>';
 function foYear(fid){const f=S.fld.find(x=>x.id===fid);gAsk('Anno dell’archivio',String(f.year),n=>{const y=+n;if(!(y>=1990&&y<=2100))return toast('Anno non valido');if(f.name==='Archivio '+f.year)f.name='Archivio '+y;f.year=y;save();render()})}
@@ -474,7 +460,6 @@ function repEv(e){return rHead('Bilancio evento – '+e.name,`${fdate(e.date)} �
 function repList(l,t,sub){return rHead(t,sub)+rSum(l)+`<h2>Eventi</h2><table><thead><tr><th>Evento</th><th>Data</th><th class="n">Entrate</th><th class="n">Spese</th><th class="n">Ricavo</th></tr></thead><tbody>${l.map(e=>{const i=rd(tot(e,'in')),o=rd(tot(e,'out'));return `<tr><td>${esc(e.name)}</td><td>${fdate(e.date)}</td>${nS(i,'in')}${nS(o,'out')}${nS(i-o,i-o>=0?'in':'out')}</tr>`}).join('')}</tbody></table>`+rCat(l)+'<h2 class="pb">Dettaglio eventi</h2>'+l.map(e=>`<h3>${esc(e.name)} <small>${fdate(e.date)}</small></h3>${rMov(e)}`).join('')+rFoot()}
 function pdfOut(html,title){$('#rep').innerHTML=html;const t0=document.title;document.title=title;window.onafterprint=()=>{document.title=t0;window.onafterprint=null};window.print()}
 function printEv(){const e=cur();pdfOut(repEv(e),'Bilancio '+e.name)}
-function pdfGest(){closeM();const l=gev().filter(e=>!e.f);if(!l.length)return toast('Nessun evento da esportare');pdfOut(repList(l,'Gestione – '+gname(),l.length+' event'+(l.length===1?'o':'i')),'Gestione '+gname())}
 function pdfFo(fid){closeM();const f=S.fld.find(x=>x.id===fid),l=S.events.filter(e=>e.f===fid);if(!l.length)return toast('Nessun evento nell’archivio');pdfOut(repList(l,'Archivio '+f.year+' – '+fname(f),esc(gname())+' · '+l.length+' event'+(l.length===1?'o':'i')),'Archivio '+f.year+' '+fname(f))}
 let FOP=(()=>{try{return !!localStorage.getItem('incassi:fop')}catch(e){return false}})();
 function togFop(){FOP=!FOP;try{localStorage.setItem('incassi:fop',FOP?'1':'')}catch(e){}render()}
@@ -497,13 +482,6 @@ let HOP=(()=>{try{return !!localStorage.getItem('incassi:hop')}catch(e){return f
 function togHop(){HOP=!HOP;try{localStorage.setItem('incassi:hop',HOP?'1':'')}catch(e){}render()}
 function hideEv(ids,v){const ch=ids.filter(i=>{const e=S.events.find(x=>x.id===i);return e&&!e.f&&!!e.hid!==!!v});ch.forEach(i=>{const e=S.events.find(x=>x.id===i);if(v)e.hid=true;else delete e.hid});SEL=null;save();closeM();render();
 if(ch.length)toast((v?'Nascosto':'Mostrato')+(ch.length>1?': '+ch.length+' eventi':''),()=>{ch.forEach(i=>{const e=S.events.find(x=>x.id===i);if(v)delete e.hid;else e.hid=true});save();render()})}
-const pkList=k=>gev().filter(e=>!e.f&&(k==='h'?e.hid:!e.hid));
-function arcPick(){closeM();const vs=pkList('v'),hs=pkList('h');if(!vs.length&&!hs.length)return toast('Nessun evento da spostare');
-const row=e=>`<label class="ck2"><input type="checkbox" id="pk${e.id}"><span><b>${esc(e.name)}</b><small>${fdate(e.date)} · Ricavo ${eur(fsum([e]).r)}</small></span></label>`,
-grp=(t,l,open,k)=>l.length?`<details class="dd"${open?' open':''}><summary>${t} (${l.length})</summary><div class="two" style="margin:8px 0"><button class="btn" onclick="pkAll('${k}',1)">Seleziona tutti</button><button class="btn" onclick="pkAll('${k}',0)">Nessuno</button></div>${l.map(row).join('')}</details>`:'';
-modal(`<h2>Sposta in archivio</h2><small>Apri le tendine e spunta gli eventi da spostare.</small>${grp('Eventi visibili',vs,1,'v')}${grp('Eventi nascosti',hs,!vs.length,'h')}<button class="btn pri" onclick="pkGo()">Continua</button><button class="btn" onclick="closeM()">Annulla</button>`)}
-function pkAll(k,v){pkList(k).forEach(e=>{$('#pk'+e.id).checked=!!v})}
-function pkGo(){const ids=[...pkList('v'),...pkList('h')].filter(e=>$('#pk'+e.id).checked).map(e=>e.id);if(!ids.length)return toast('Seleziona almeno un evento');fMove(ids)}
 const FL=()=>S.set.arc?S.fld.filter(f=>f.g===S.g):[];
 function autoArc(show){if(!S.set.arc||!S.set.auto)return;const cy=new Date().getFullYear(),mv=[];
 S.events.forEach(e=>{if(e.f||e.noauto)return;const y=new Date(e.date).getFullYear();if(!(y<cy))return;
@@ -726,7 +704,7 @@ function msgTplSave(){const o={};['p','c','s'].forEach(k=>{const v=$('#mt-'+k).v
 function msgTplReset(){sure('Ripristinare i tre testi predefiniti?',()=>{S.set.mtp={};save();msgTplWin()})}
 let APV='f',AF={c:[],al:[]},APD=null;
 const APA=[[0,'All’ora esatta'],[15,'15 minuti prima'],[30,'30 minuti prima'],[60,'1 ora prima'],[180,'3 ore prima'],[1440,'1 giorno prima (24 ore)'],[2880,'2 giorni prima (48 ore)']];
-const apAl=a=>Array.isArray(a.al)?a.al:[],apAlL=m=>(APA.find(x=>x[0]===m)||[0,m+' min prima'])[1];
+const apAl=a=>Array.isArray(a.al)?a.al:[];
 const apAlF=()=>$('#apal')?$('#apal').innerHTML=APA.map(([m,l])=>`<button class="chip ${AF.al.includes(m)?'on':''}" onclick="apAlTg(${m})">${l}</button>`).join(''):0;
 function apAlTg(m){AF.al=AF.al.includes(m)?AF.al.filter(x=>x!==m):[...AF.al,m].sort((a,b)=>a-b);apAlF()}
 const apTs=a=>new Date(a.d+'T'+a.h).getTime();
@@ -813,7 +791,7 @@ return `<header><button class="ic" onclick="goBack()">‹</button><h1>Calendario
 function calV(v){CV=v;S.set.calv=v;save();render()}
 function calMv(n){const a=cdt(CD);if(CV==='m'){a.setDate(1);a.setMonth(a.getMonth()+n);CD=cis(a);CSEL=CD}else{CD=cadd(CD,7*n);CSEL=CD}render()}
 
-const APPV='V. 17/12/2026 22:26';
+const APPV='V. 18/12/2026 02:06';
 let devN=0,devT=0;
 function devTap(){clearTimeout(devT);devN++;devT=setTimeout(()=>{devN=0},2500);if(devN>=7){devN=0;view={n:'dev'};render();toast('Opzioni sviluppatore')}}
 const DRV_CODE=`function doPost(e){
@@ -1031,8 +1009,6 @@ const hk=t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.
 const chips=(c,fn)=>`<div class="chips">${[['in','Incassi'],['out','Spese'],['net','Ricavo']].map(([k,l])=>`<button class="chip ${c===k?'on':''}" onclick="${fn}('${k}')">${l}</button>`).join('')}</div>`;
 const setGM=k=>{GM=k;render()},setEM=k=>{EM=k;render()},tgE=i=>{GX[i]=GX[i]===0?1:0;render()};
 
-function listH2(){const ev=gev(),I=ev.reduce((s,e)=>s+tot(e,'in'),0),O=ev.reduce((s,e)=>s+tot(e,'out'),0);
-return `<header><img src="${ICON}" alt=""><h1 onclick="gMenu()">${esc(gname())} ▾</h1><button class="ic" onclick="reord=!reord;render()">${reord?'✓':'⇅'}</button><button class="ic" onclick="go('gr')">📈</button><button class="ic" onclick="go('set')">⚙</button></header><main>${ev.length?ev.map((e,k)=>{const s=tot(e,'in')-tot(e,'out');return `<div class="card" ${reord?'':`data-lp="e,${e.id}" onclick="open_(${e.id})"`} style="${tint(e.color,'--card')}"><div><b>${esc(e.name)}</b><small>${fdate(e.date)}${e.closed?' · chiuso':''}</small></div><b style="color:var(--${s>=0?'in':'out'})">${eur(s)}</b>${reord?`<button class="ic" ${k?'':'disabled'} onclick="mvEv(${e.id},-1)">▲</button><button class="ic" ${k<ev.length-1?'':'disabled'} onclick="mvEv(${e.id},1)">▼</button>`:`<button class="ic" onclick="event.stopPropagation();evMenu(${e.id})">⋯</button>`}</div>`}).join(''):'<p class="empty">Nessun evento.<br>Tocca “Nuovo evento” per iniziare.</p>'}</main><footer><button class="btn pri" style="width:100%" onclick="newEv()">+ Nuovo evento</button><div class="tots">${tc('Totale Ricevuto',I,'yel')}${tc('Totale Pagato',O,'out')}${tc('Ricavo',I-O,I-O>=0?'gr':'out')}</div></footer>`}
 function mvEv(i,d){const l=vis(),k=l.findIndex(e=>e.id===i),o=l[k+d];if(!o)return;const a=S.events.indexOf(l[k]),b=S.events.indexOf(o);[S.events[a],S.events[b]]=[S.events[b],S.events[a]];save();render()}
 
 function gMenu(){modal(`<h2>Gestioni</h2><div class="stack" style="margin:0">${S.gest.map(g=>`<button class="btn ${g.id===S.g?'pri':''}" onclick="setG(${g.id})">${esc(g.name)}${g.id===S.g?' ✓':''}</button>`).join('')}<button class="btn" onclick="gNew()">+ Nuova gestione</button><button class="btn" onclick="gRen()">Rinomina questa</button>${S.gest.length>1?`<button class="btn out" onclick="gDel()">Elimina questa</button>`:''}</div>`)}
@@ -1044,50 +1020,15 @@ const gDel=()=>sure('Eliminare la gestione “'+gname()+'” con tutti i suoi ev
 function evMv(i,g){const e=S.events.find(x=>x.id===i);if(evDup(e.name,dayOf(e.date),g,i))return toast('Nella gestione di destinazione esiste già un evento con questo nome e questa data');e.g=g;delete e.f;save();closeM();render()}
 function evMove(i){modal(`<h2>Sposta in…</h2><div class="stack" style="margin:0">${S.gest.filter(g=>g.id!==S.g).map(g=>`<button class="btn" onclick="evMv(${i},${g.id})">${esc(g.name)}</button>`).join('')||'<p>Crea prima un’altra gestione.</p>'}</div>`)}
 
-function svgChart(L,B,line){const n=L.length;if(!n)return'';
-const sm=(b,f)=>b.filter(f).reduce((a,s)=>a+s.v,0),mx=Math.max(0,...B.map(b=>sm(b,s=>s.v>0)),...(line||[])),mn=Math.min(0,...B.map(b=>sm(b,s=>s.v<0)),...(line||[]));
-if(mx===mn)return'<p class="empty" style="margin:30px 0">Nessun dato per la selezione.</p>';
-const w=Math.max(340,n*30+50),h=220,pl=46,pt=12,pb=40,bw=(w-pl-8)/n,y=v=>pt+(h-pt-pb)*(mx-v)/(mx-mn),f=v=>Math.round(v).toLocaleString('it-IT');
-let s=`<svg viewBox="0 0 ${w} ${h}" style="min-width:100%;width:${w}px;font-size:calc(11px*var(--fs,1))">`;
-[...new Set([mx,mn,0])].forEach(v=>{s+=`<line x1="${pl}" x2="${w-4}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--bd)"/><text x="${pl-4}" y="${y(v)+4}" text-anchor="end" style="fill:var(--mut)">${f(v)}</text>`});
-B.forEach((b,i)=>{let p=y(0),q=p;const x=pl+i*bw+bw*.15;b.forEach(g=>{const t=Math.abs(y(g.v)-y(0));if(g.v>0){p-=t;s+=`<rect x="${x}" y="${p}" width="${bw*.7}" height="${t}" style="fill:${g.c}"/>`}else{s+=`<rect x="${x}" y="${q}" width="${bw*.7}" height="${t}" style="fill:${g.c}"/>`;q+=t}})});
-if(line)s+=`<polyline fill="none" style="stroke:var(--tx)" stroke-width="2" points="${line.map((v,i)=>`${pl+i*bw+bw/2},${y(v)}`).join(' ')}"/>`+line.map((v,i)=>`<circle cx="${pl+i*bw+bw/2}" cy="${y(v)}" r="3" style="fill:var(--tx)"/>`).join('');
-L.forEach((l,i)=>{const x=pl+i*bw+bw/2;s+=`<text x="${x}" y="${h-pb+14}" text-anchor="middle" style="fill:var(--mut)">${l.l}</text>`+(l.d?`<text x="${x}" y="${h-pb+26}" text-anchor="middle" font-size="9" style="fill:var(--mut)">${l.d}</text>`:'')});
-return `<div style="overflow-x:auto">${s}</svg></div>`}
 
 function evChart(e,k){const ks=e.moves.map(m=>hk(m.ts));if(!ks.length)return'<p class="empty" style="margin:30px 0">Nessun movimento.</p>';
 const a=Math.min(...ks),z=Math.min(Math.max(...ks),a+199*36e5),L=[],B=[],line=[];let cum=0,pd='';
 for(let t=a;t<=z;t+=36e5){const dd=fdate(t).slice(0,5),v=e.moves.reduce((s,m)=>hk(m.ts)===t?s+sv(m,k):s,0);cum+=v;L.push({l:String(new Date(t).getHours()).padStart(2,'0'),d:dd!==pd?dd:''});pd=dd;B.push(v?[{v,c:k==='net'?(v>0?'var(--gr)':'var(--out)'):k==='in'?'var(--yel)':'var(--out)'}]:[]);line.push(cum)}
 return svgChart2(L,B,line)}
 const chartSec=()=>`<h3>Andamento orario</h3>${chips(EM,'setEM')}${evChart(cur(),EM)}<small>Barre: ${EM==='in'?'incassi':EM==='out'?'spese':'ricavo'} per ora. Linea: andamento cumulato.</small>`;
-const sumH2=()=>sumH().replace('<div class="stack">',chartSec()+'<div class="stack">');
-const totBar=l=>{const i=l.reduce((a,e)=>a+tot(e,'in'),0),o=l.reduce((a,e)=>a+tot(e,'out'),0),r=i-o,c=(t,v,k)=>`<div><small>${t}</small><b style="color:var(--${k});font-weight:${k==='gr'?800:600}">${eur(v)}</b></div>`;return `<div class="tots" style="margin:0 0 8px">${c('Totale Ricevuto',i,'yel')}${c('Totale Pagato',o,'out')}${c('Ricavo',r,r>=0?'gr':'out')}</div>`};
-const listH3=()=>listH2();
 let GV='e';
 const hr=m=>new Date(m.ts).getHours(),vmc=k=>k==='in'?'var(--yel)':k==='out'?'var(--out)':'var(--gr)';
-function lnChart(L,R,rot){const n=L.length;if(!n)return'<p class="empty" style="margin:30px 0">Seleziona almeno un evento.</p>';
-const all=R.flatMap(r=>r.v),mx=Math.max(0,...all),mn=Math.min(0,...all);
-if(mx===mn)return'<p class="empty" style="margin:30px 0">Nessun dato per la selezione.</p>';
-const w=Math.max(340,n*(rot?60:34)+60),h=rot?280:230,pl=48,pt=14,pb=rot?96:34,x=i=>n>1?pl+12+i*(w-pl-26)/(n-1):(pl+w)/2,y=v=>pt+(h-pt-pb)*(mx-v)/(mx-mn),f=v=>Math.round(v).toLocaleString('it-IT');
-let s=`<svg viewBox="0 0 ${w} ${h}" style="min-width:100%;width:${w}px;font-size:calc(11px*var(--fs,1))">`;
-[...new Set([mx,mn,0])].forEach(v=>{s+=`<line x1="${pl}" x2="${w-4}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--bd)"/><text x="${pl-4}" y="${y(v)+4}" text-anchor="end" style="fill:var(--mut)">${f(v)}</text>`});
-R.forEach(r=>{if(n>1)s+=`<polyline fill="none" stroke-linejoin="round" stroke-width="${r.w||2.5}" style="stroke:${r.c}" points="${r.v.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;s+=r.v.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" style="fill:${r.dc?r.dc[i]:r.c}"/>`).join('')});
-L.forEach((l,i)=>{const t=esc(l.length>14?l.slice(0,13)+'…':l);s+=rot?`<text transform="translate(${x(i)+4},${h-pb+14}) rotate(-35)" text-anchor="end" style="fill:var(--mut)">${t}</text>`:`<text x="${x(i)}" y="${h-pb+16}" text-anchor="middle" style="fill:var(--mut)">${t}</text>`});
-return `<div style="overflow-x:auto">${s}</svg></div>`}
-function grH2(){const evs=gev().reverse(),sel=evs.filter(e=>GX[e.id]!==0),ok=m=>hr(m)>=GF&&hr(m)<=GT;let L,R;
-if(GV==='h'){L=[];for(let h=GF;h<=GT;h++)L.push(String(h).padStart(2,'0'));
-R=sel.map(e=>({c:ecol(e,evs.indexOf(e)),v:L.map((_,i)=>e.moves.reduce((s,m)=>hr(m)===GF+i?s+sv(m,GM):s,0))}));
-if(R.length>1)R.push({c:'var(--tx)',w:4,v:L.map((_,i)=>R.reduce((s,r)=>s+r.v[i],0))})}
-else{L=sel.map(e=>e.name);R=[{c:vmc(GM),v:sel.map(e=>e.moves.reduce((s,m)=>ok(m)?s+sv(m,GM):s,0)),dc:sel.map(e=>ecol(e,evs.indexOf(e)))}]}
-const T=sel.reduce((a,e)=>a+e.moves.reduce((s,m)=>ok(m)?s+sv(m,GM):s,0),0),ho=v=>[...Array(24)].map((_,h)=>`<option value="${h}" ${h===v?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
-return `<header><button class="ic" onclick="go('list')">‹</button><h1>Grafici · ${esc(gname())}</h1></header><main><div class="chips"><button class="chip ${GV==='h'?'on':''}" onclick="GV='h';render()">Per orario</button><button class="chip ${GV==='e'?'on':''}" onclick="GV='e';render()">Per evento</button></div>${chips(GM,'setGM')}<div class="row" style="margin:10px 0"><small>Dalle</small><select style="width:auto;flex:1" onchange="GF=+this.value;if(GT<GF)GT=GF;render()">${ho(GF)}</select><small>alle</small><select style="width:auto;flex:1" onchange="GT=+this.value;if(GF>GT)GF=GT;render()">${ho(GT)}</select></div>${lnChart(L,R,GV==='e')}<div class="line big"><span>Totale selezione</span><b>${eur(T)}</b></div><h3>Eventi nel grafico</h3><div class="chips">${evs.length?evs.map((e,k)=>`<button class="chip ev ${GX[e.id]===0?'off':'on'}" style="--c:${ecol(e,k)}" onclick="tgE(${e.id})"><i style="background:${ecol(e,k)}"></i>${esc(e.name)}</button>`).join(''):'<small>Nessun evento in questa gestione.</small>'}</div><small>${GV==='h'?'Una linea per evento, più la linea scura del totale. ':'Ogni punto è un evento, nel suo colore. '}Tocca un evento per includerlo o escluderlo.</small></main>`}
 
-function grH(){const evs=gev(),sel=evs.filter(e=>GX[e.id]!==0),L=[],B=[];
-for(let h=GF;h<=GT;h++){L.push({l:String(h).padStart(2,'0')});B.push([])}
-if(GM==='net'){const t=L.map(()=>0);sel.forEach(e=>e.moves.forEach(m=>{const h=new Date(m.ts).getHours();if(h>=GF&&h<=GT)t[h-GF]+=sv(m,'net')}));t.forEach((v,i)=>{if(v)B[i].push({v,c:v>0?'var(--gr)':'var(--out)'})})}
-else sel.forEach(e=>{const col=ecol(e,evs.indexOf(e));e.moves.forEach(m=>{const v=sv(m,GM),h=new Date(m.ts).getHours();if(v&&h>=GF&&h<=GT){const b=B[h-GF],s=b.find(x=>x.e===e.id);s?s.v+=v:b.push({v,c:col,e:e.id})}})});
-const T=B.reduce((a,b)=>a+b.reduce((x,s)=>x+s.v,0),0),ho=v=>[...Array(24)].map((_,h)=>`<option value="${h}" ${h===v?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('');
-return `<header><button class="ic" onclick="go('list')">‹</button><h1>Grafici · ${esc(gname())}</h1></header><main>${chips(GM,'setGM')}<div class="row" style="margin:10px 0"><small>Dalle</small><select style="width:auto;flex:1" onchange="GF=+this.value;if(GT<GF)GT=GF;render()">${ho(GF)}</select><small>alle</small><select style="width:auto;flex:1" onchange="GT=+this.value;if(GF>GT)GF=GT;render()">${ho(GT)}</select></div>${svgChart(L,B)}<div class="line big"><span>Totale selezione</span><b>${eur(T)}</b></div><h3>Eventi nel grafico</h3><div class="chips">${evs.length?evs.map((e,k)=>`<button class="chip ev ${GX[e.id]===0?'off':'on'}" style="--c:${ecol(e,k)}" onclick="tgE(${e.id})"><i style="background:${ecol(e,k)}"></i>${esc(e.name)}</button>`).join(''):'<small>Nessun evento in questa gestione.</small>'}</div><small>Tocca un evento per includerlo o escluderlo dal grafico. Ogni colore è un evento (il colore di sfondo scelto, altrimenti automatico).</small></main>`}
 const COL=['#e53935','#fb8c00','#fdd835','#43a047','#00acc1','#1e88e5','#8e24aa','#d81b60','#6d4c41','#757575'];
 const tint=(c,v)=>c?`background:color-mix(in srgb,${c} 22%,var(${v}))`:'';
 function colorEv(i){modal(`<h2>Colore di sfondo</h2><div class="sw">${COL.map(c=>`<button style="background:${c}" onclick="setCol(${i},'${c}')"></button>`).join('')}<button class="none" onclick="setCol(${i},'')">Nessuno</button></div>`)}
@@ -1116,11 +1057,6 @@ const cn=String(r[h.c]??'').trim();let c=null;if(cn){let k=S.cats.find(x=>x.name
 e.moves.push({id:id(),t,a:Math.round(Math.abs(a)*100)/100,d:String(r[h.s]??'').trim()||(t==='in'?'Ricevuto':'Pagato'),c,ts:pdate(r[h.d]).toISOString()});n++}
 save();closeM();render();toast(n+' voci importate')}catch(x){toast('File non leggibile')}}
 
-function evH(){const e=cur(),dis=e.closed?'disabled':'';
-const ms=[...e.moves].sort((a,b)=>b.ts.localeCompare(a.ts)||b.id-a.id);let b=0;const run={};
-[...e.moves].sort((a,b)=>a.ts.localeCompare(b.ts)||a.id-b.id).forEach(m=>{b+=m.t==='in'?m.a:-m.a;run[m.id]=b});
-const i=tot(e,'in'),o=tot(e,'out'),r=i-o,cell=(l,v,c)=>`<div><small>${l}</small><b style="color:var(--${c});font-weight:${c==='gr'?800:600}">${eur(v)}</b></div>`;
-return `<header><button class="ic" onclick="goBack()">‹</button><h1 onclick="ren(${e.id})">${esc(e.name)} ✎</h1><button class="ic" onclick="go('sum')">📊</button><button class="ic" onclick="toggle()">${e.closed?'🔒':'🔓'}</button></header><main style="${tint(e.color,'--bg')}">${prBtn(e)}${ms.length?ms.map(m=>`<div class="card" ${e.closed?'':`data-lp="m,${m.id}" onclick="mov('${m.t}',${m.id})"`} style="border-left:6px solid var(--${m.t});background:color-mix(in srgb,var(--${m.t}) 7%,var(--card))"><div><b>${esc(m.d)}</b><small>${catName(m.c)?esc(catName(m.c))+' · ':''}${m.pm&&plab(ppag(),m.pm)?esc(plab(ppag(),m.pm))+' · ':''}${fmt(m.ts)}</small></div>${m.f?`<button class="ic" onclick="event.stopPropagation();vp(${m.id})">📷</button>`:''}<div class="r"><b style="color:var(--${m.t})">${eur(m.a)}</b><small>Bilancio ${eur(run[m.id])}</small></div></div>`).join(''):'<p class="empty">Nessun movimento.<br>Usa i pulsanti in basso.</p>'}</main><footer><div class="two"><button class="btn in" ${dis} onclick="mov('in')">Hai Ricevuto</button><button class="btn out" ${dis} onclick="mov('out')">Hai Pagato</button></div><div class="tots">${cell('Totale Ricevuto',i,'yel')}${cell('Totale Pagato',o,'out')}${cell('Ricavo',r,r>=0?'gr':'out')}</div></footer>`}
 function toggle(){const e=cur();if(!e.closed&&S.set.cwarn&&S.set.pren){const l=prFor(e.id);if(l.length)return modal(`<h2>Chiudere l’evento?</h2><p>Ci sono ${l.length} ${l.length===1?'prenotazione non consegnata':'prenotazioni non consegnate'}, per ${eur(l.reduce((a,p)=>a+prDar(p),0))} ancora da incassare.</p><div class="two"><button class="btn" onclick="closeM()">Torna all’evento</button><button class="btn out" onclick="togDo()">Chiudi comunque</button></div>`)}togDo()}
 function togDo(){closeM();const e=cur();e.closed=!e.closed;save();view.n=e.closed?'sum':'ev';render()}
 
@@ -1180,9 +1116,6 @@ const sorted=e=>[...e.moves].sort((a,b)=>a.ts.localeCompare(b.ts)||a.id-b.id);
 async function shareTxt(){const e=cur(),i=tot(e,'in'),o=tot(e,'out');
 const t=`${e.name} — ${fdate(e.date)}\nEntrate: ${eur(i)}\nSpese: ${eur(o)}\nRICAVO: ${eur(i-o)}\n\n`+sorted(e).map(m=>`${fmt(m.ts)}  ${m.t==='in'?'+':'−'}${eur(m.a)}  ${m.d}${catName(m.c)?' ['+catName(m.c)+']':''}`).join('\n');
 try{if(navigator.share){await navigator.share({text:t});return}}catch(x){if(x.name==='AbortError')return}box('Riepilogo',t)}
-async function copyTsv(){const e=cur(),n=v=>String(v).replace('.',','),i=tot(e,'in'),o=tot(e,'out');
-const t=['Data e ora\tTipo\tCategoria\tDescrizione\tImporto',...sorted(e).map(m=>[fmt(m.ts),m.t==='in'?'Entrata':'Spesa',catName(m.c),m.d,n(m.a)].join('\t')),`TOTALE ENTRATE\t\t\t\t${n(i)}`,`TOTALE SPESE\t\t\t\t${n(o)}`,`RICAVO\t\t\t\t${n(Math.round((i-o)*100)/100)}`].join('\n');
-if(await copy(t))toast('Copiato: incollalo in Excel o Fogli');else box('Copia per Excel',t)}
 
 function moveCat(i,d){const k=S.cats.findIndex(c=>c.id===i),j=k+d;if(k<0||j<0||j>=S.cats.length)return;[S.cats[k],S.cats[j]]=[S.cats[j],S.cats[k]];save();render()}
 function catH(){return `<header><button class="ic" onclick="goBack()">‹</button><h1>Categorie</h1></header><main>${S.cats.length?'<small>Modifica il nome, tocca il pallino per il colore e usa ▲▼ per cambiare l’ordine con cui compaiono nelle voci.</small>'+S.cats.map((c,k)=>`<div class="card"><button class="ic" style="padding:6px 8px" onclick="catCol(${c.id})"><i class="dot" style="background:${ccol(c.id)};width:22px;height:22px;margin:0"></i></button><input class="plain" value="${esc(c.name)}" onchange="renCat(${c.id},this.value)"><button class="ic" ${k?'':'disabled'} onclick="moveCat(${c.id},-1)">▲</button><button class="ic" ${k<S.cats.length-1?'':'disabled'} onclick="moveCat(${c.id},1)">▼</button><button class="ic" onclick="sure('Eliminare la categoria “${esc(c.name).replace(/'/g,'')}”? Le voci restano, senza categoria.',()=>delCat(${c.id}))">🗑</button></div>`).join(''):'<p class="empty">Nessuna categoria.<br>Aggiungine una (es. Benzina, Pedaggio, Hotel).</p>'}</main><footer><div class="two"><input id="nn" placeholder="Nuova categoria"><button class="btn pri" onclick="addC()">Aggiungi</button></div></footer>`}
