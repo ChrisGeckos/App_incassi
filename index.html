@@ -107,7 +107,6 @@ textarea{width:100%;box-sizing:border-box;font:inherit;color:var(--tx);backgroun
 <script>
 (()=>{const no=e=>e.preventDefault();['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,no,{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false});
-let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<300&&!e.target.closest('input,textarea,select'))e.preventDefault();lt=n},{passive:false});
 document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})})();
 
 const $=s=>document.querySelector(s);
@@ -797,7 +796,7 @@ return `<header><button class="ic" onclick="goBack()">‹</button><h1>Calendario
 function calV(v){CV=v;S.set.calv=v;save();render()}
 function calMv(n){const a=cdt(CD);if(CV==='m'){a.setDate(1);a.setMonth(a.getMonth()+n);CD=cis(a);CSEL=CD}else{CD=cadd(CD,7*n);CSEL=CD}render()}
 
-const APPV='V. 21/12/2026 20:38';
+const APPV='V. 23/12/2026 19:37';
 let devN=0,devT=0;
 function devTap(){clearTimeout(devT);devN++;devT=setTimeout(()=>{devN=0},2500);if(devN>=7){devN=0;view={n:'dev'};render();toast('Opzioni sviluppatore')}}
 const DRV_CODE=`function doPost(e){
